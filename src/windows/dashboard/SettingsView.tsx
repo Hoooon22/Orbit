@@ -177,6 +177,20 @@ export default function SettingsView({ onOpenLauncher }: Props) {
             </select>
           </label>
           <label className="settings-row">
+            <span>
+              메모장 테마
+              <small>메모 편집기(빠른 메모 포함)만 다른 색으로 볼 수 있습니다.</small>
+            </span>
+            <select
+              value={settings.memoTheme}
+              onChange={(e) => update({ memoTheme: e.target.value as "auto" | "dark" | "light" })}
+            >
+              <option value="auto">테마와 동일</option>
+              <option value="dark">다크</option>
+              <option value="light">라이트</option>
+            </select>
+          </label>
+          <label className="settings-row">
             <span>Orbit 창을 항상 위에 고정</span>
             <input
               type="checkbox"

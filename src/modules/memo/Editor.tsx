@@ -307,6 +307,7 @@ export default function Editor({
   // 버튼을 누른 순간 본문에서 끌어 놓은 범위. null이면 빠른 메모 전체를 옮긴다.
   const [moveSel, setMoveSel] = useState<{ from: number; to: number } | null>(null);
   const fontSize = useSettings((s) => s.settings.fontSize);
+  const memoTheme = useSettings((s) => s.settings.memoTheme);
   const timer = useRef<number | undefined>(undefined);
   const pending = useRef<{ path: string; content: string } | null>(null);
   const cancelTitle = useRef(false);
@@ -899,7 +900,10 @@ export default function Editor({
   };
 
   return (
-    <section className={"editor" + (compact ? " compact" : "")}>
+    <section
+      className={"editor" + (compact ? " compact" : "")}
+      data-theme={memoTheme === "auto" ? undefined : memoTheme}
+    >
       {compact ? (
         <span className="save-state floating">{SAVE_LABEL[saveState]}</span>
       ) : (

@@ -17,6 +17,7 @@ const FILE: &str = ".settings.json";
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub theme: String, // "dark" | "light"
+    pub memo_theme: String, // 메모 편집기만의 테마 "auto"(theme을 따름) | "dark" | "light"
     pub pinned: bool,  // Orbit 창 항상 위
     pub font_size: u32, // 메모 본문 글자 크기
     pub memo_side_width: u32, // 메모 화면의 목록 너비 (경계선 드래그로 조절)
@@ -54,6 +55,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: "dark".into(),
+            memo_theme: "auto".into(),
             pinned: false,
             font_size: 14,
             memo_side_width: 240,

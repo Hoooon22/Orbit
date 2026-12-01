@@ -240,6 +240,7 @@ export const writeFavorites = (favorites: string[]) =>
 // 앱 설정. 노트 루트의 .settings.json 한 파일. 필드를 더하면 Rust settings.rs도 같이 고친다.
 export type Settings = {
   theme: "dark" | "light";
+  memoTheme: "auto" | "dark" | "light"; // 메모 편집기만의 테마. auto면 theme을 따른다
   pinned: boolean; // Orbit 창 항상 위
   fontSize: number; // 메모 본문 글자 크기
   memoSideWidth: number; // 메모 화면의 목록 너비

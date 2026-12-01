@@ -6,6 +6,7 @@ import { reportError } from "./error";
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "dark",
+  memoTheme: "auto",
   pinned: false,
   fontSize: 14,
   memoSideWidth: 240,
