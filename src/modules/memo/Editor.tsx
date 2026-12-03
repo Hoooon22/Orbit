@@ -12,7 +12,6 @@ import OrderedList from "@tiptap/extension-ordered-list";
 import Image from "@tiptap/extension-image";
 import Paragraph from "@tiptap/extension-paragraph";
 import Placeholder from "@tiptap/extension-placeholder";
-import Table from "@tiptap/extension-table";
 import TableRow from "@tiptap/extension-table-row";
 import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
@@ -40,7 +39,7 @@ import {
 import type { CaptureDone, NoteTimes, SearchHit, TreeNode } from "../../shared/api";
 import { fullTime, relativeTime, todayStr } from "../../shared/dates";
 import { useSettings } from "../../shared/stores/settings";
-import { nestFirstListItem } from "./listIndent";
+import { indentListItems } from "./listIndent";
 import { openEditors } from "./openEditors";
 import { linkQuery, SlashKeys, slashQuery } from "./slash";
 import type { SlashKey, SlashRange } from "./slash";
@@ -53,6 +52,8 @@ import { matchNotes, recentNotes } from "../palette/match";
 import SelectionMenu from "./SelectionMenu";
 import { useMemoStore } from "./store";
 import { Subpage } from "./subpage";
+import { SizableTable, WIDTHS_LINES } from "./table";
+import TableMenu from "./TableMenu";
 import { loadView, saveView } from "./viewState";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -111,7 +112,7 @@ const KeepEmptyLineParagraph = Paragraph.extend({
 
 // 복사할 때 일반 텍스트 클립보드에도 마크다운을 올린다. 그래야 제목의 "# " 같은 서식이
 // 클립보드 기록이나 다른 앱을 거쳐 다시 붙여도 살아난다(붙여넣기는 transformPastedText가 마크다운으로 읽음).
-// 빈 줄 보존용 &nbsp; 줄은 다른 앱에서 글자로 보이므로 빈 줄로 바꾼다.
+// 빈 줄 보존용 &nbsp; 줄은 다른 앱에서 글자로 보이므로 빈 줄로 바꾸고, 표 너비 주석 줄은 뺀다.
 const CopyAsMarkdown = Extension.create({
   name: "copyAsMarkdown",
   addProseMirrorPlugins() {
@@ -119,10 +120,9 @@ const CopyAsMarkdown = Extension.create({
       new Plugin({
         props: {
           clipboardTextSerializer: (slice) =>
-            (this.editor.storage.markdown.serializer.serialize(slice.content) as string).replace(
-              /^&nbsp;$/gm,
-              "",
-            ),
+            (this.editor.storage.markdown.serializer.serialize(slice.content) as string)
+              .replace(/^&nbsp;$/gm, "")
+              .replace(WIDTHS_LINES, ""),
         },
       }),
     ];
@@ -132,8 +132,8 @@ const CopyAsMarkdown = Extension.create({
 // 목록·표 밖의 일반 문단에서도 Tab으로 들여쓸 수 있게 한다.
 // 진짜 탭 문자는 줄 앞에 오면 마크다운이 코드 블록으로 읽어 버리므로,
 // 다시 열어도 그대로 남는 줄바꿈 없는 공백(NBSP)을 넣는다.
-// priority를 낮춰 목록 들여쓰기·표 셀 이동 같은 기존 Tab 동작이 먼저 처리되게 한다.
-// 목록 첫 항목은 중첩할 위 항목이 없어 기본 Tab이 실패하므로, 새 상위 항목으로 감싸 한 단계 안으로 넣는다(listIndent.ts).
+// 목록 안의 Tab은 기본 동작(하위 항목까지 같이 들어감) 대신 listIndent.ts가 맡는다: 한 줄만 두면 그 줄만,
+// 여러 줄을 끌어 선택하면 같이 들어간다. 그래서 목록 확장보다 priority가 높고, 표 칸 이동은 표 확장에 넘긴다.
 const TAB_INDENT = "\u00A0".repeat(4);
 
 // 기본 listItem은 "paragraph block*"라 문단 없이 목록만 든 항목(위 감싸기 결과, 마크다운 "- - 항목")을 담을 수 없다.
@@ -178,25 +178,38 @@ const HeadingSafeOrderedList = OrderedList.extend({
 
 const TabIndent = Extension.create({
   name: "tabIndent",
-  priority: 50,
+  priority: 150,
   addKeyboardShortcuts() {
-    // insertContent는 tiptap-markdown이 가로채 HTML로 바꾸는데,
-    // 순수 텍스트를 넣을 때 TipTap이 그 HTML 문자열을 그대로 써서 NBSP가 "&nbsp;" 글자로 박힌다.
-    // 트랜잭션으로 문자를 있는 그대로 넣는다.
-    const insert = (text: string) =>
-      this.editor.commands.command(({ tr, dispatch }) => {
-        if (dispatch) tr.insertText(text);
-        return true;
-      });
+    // 코드 블록 안은 마크다운이 펜스로 감싸 그대로 보존하므로 진짜 탭을 넣는다
+    const indentOf = (block: PMNode) => (block.type.name === "codeBlock" ? "\t" : TAB_INDENT);
     return {
-      // 코드 블록 안은 마크다운이 펜스로 감싸 그대로 보존하므로 진짜 탭을 넣는다
       Tab: () => {
-        if (this.editor.isActive("listItem") || this.editor.isActive("taskItem")) {
-          const tr = nestFirstListItem(this.editor.state);
-          if (tr) this.editor.view.dispatch(tr);
-          return true; // 항목 안에 공백만 끼어드는 일은 막는다
+        const { state, view } = this.editor;
+        const listTr = indentListItems(state);
+        if (listTr) {
+          view.dispatch(listTr.scrollIntoView());
+          return true;
         }
-        return insert(this.editor.isActive("codeBlock") ? "\t" : TAB_INDENT);
+        if (this.editor.isActive("table")) return false;
+        // insertContent는 tiptap-markdown이 가로채 HTML로 바꾸는데,
+        // 순수 텍스트를 넣을 때 TipTap이 그 HTML 문자열을 그대로 써서 NBSP가 "&nbsp;" 글자로 박힌다.
+        // 트랜잭션으로 문자를 있는 그대로 넣는다.
+        const { $from, $to, from, to } = state.selection;
+        const tr = state.tr;
+        if ($from.sameParent($to)) {
+          tr.insertText(indentOf($from.parent));
+        } else {
+          // 여러 줄을 끌어 선택했으면 선택한 줄마다 앞에 들여쓰기를 넣는다 (목록·표 안은 건너뜀)
+          const starts: [number, string][] = [];
+          state.doc.nodesBetween(from, to, (node, pos) => {
+            if (node.type.name === "table" || node.type.name.endsWith("List")) return false;
+            if (node.isTextblock) starts.push([pos + 1, indentOf(node)]);
+            return !node.isTextblock;
+          });
+          for (const [pos, text] of starts.reverse()) tr.insertText(text, pos);
+        }
+        view.dispatch(tr.scrollIntoView());
+        return true;
       },
     };
   },
@@ -433,8 +446,8 @@ export default function Editor({
       LocalImage,
       Placeholder.configure({ placeholder: "메모를 입력하세요…" }),
       // 마크다운 표(| a | b |)를 실제 표로 그린다. 저장할 때는 tiptap-markdown이 다시 표 문법으로 직렬화.
-      // 열 경계를 끌어 너비를 바꿀 수 있다(마크다운 표 문법에는 너비가 없어 파일에는 남지 않음).
-      Table.configure({ resizable: true }),
+      // 열 경계·표 오른쪽 끝을 끌어 너비를 바꿀 수 있고, 너비는 표 아래 주석 줄로 파일에 남는다(table.ts).
+      SizableTable,
       TableRow,
       TableHeader,
       TableCell,
@@ -1142,6 +1155,7 @@ export default function Editor({
         </nav>
       )}
       {editor && <SelectionMenu editor={editor} />}
+      {editor && <TableMenu editor={editor} />}
       {editor && slash && slashItems.length > 0 && (
         <SlashMenu
           editor={editor}

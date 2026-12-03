@@ -834,12 +834,31 @@ button {
 
 /* 마크다운 표: 넓은 표는 본문을 밀어내지 않고 표 안에서만 가로 스크롤 */
 .editor-body .ProseMirror .tableWrapper {
+  display: flex;
   overflow-x: auto;
   margin: 0.8em 0;
 }
 
+/* 표 오른쪽 끝의 손잡이: 끌면 표 전체 너비가 바뀐다 (table.ts). 표에 마우스를 올리면 보인다 */
+.editor-body .ProseMirror .table-resize-handle {
+  flex: none;
+  width: 8px;
+  cursor: col-resize;
+  background: linear-gradient(var(--accent), var(--accent)) center / 2px 100% no-repeat;
+  opacity: 0;
+}
+
+.editor-body .ProseMirror .tableWrapper:hover .table-resize-handle {
+  opacity: 0.5;
+}
+
+.editor-body .ProseMirror .table-resize-handle:hover {
+  opacity: 1 !important;
+}
+
 .editor-body .ProseMirror table {
-  width: 100%;
+  flex: none;
+  width: calc(100% - 8px); /* 너비를 정하지 않은 표는 본문 폭(손잡이 자리 제외). 정하면 인라인 width가 이긴다 */
   table-layout: fixed;
   border-collapse: collapse;
   overflow: hidden;
@@ -1779,6 +1798,11 @@ button {
 .sel-btn:hover {
   background: var(--bg-hover);
   color: var(--fg);
+}
+
+.sel-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
 }
 
 .sel-btn.on {
