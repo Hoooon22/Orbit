@@ -196,6 +196,8 @@ fn classify(root: &Path, paths: &[PathBuf]) -> Vec<&'static str> {
             "todos-changed"
         } else if rel.ends_with(".events.json") {
             "events-changed"
+        } else if rel.ends_with(".routines.json") {
+            "routines-changed"
         } else {
             continue;
         };
@@ -588,6 +590,7 @@ mod tests {
         assert_eq!(classify(root, &[p("폴더/메모.md")]), ["notes-changed"]);
         assert_eq!(classify(root, &[p(".todos.json")]), ["todos-changed"]);
         assert_eq!(classify(root, &[p(".events.json")]), ["events-changed"]);
+        assert_eq!(classify(root, &[p(".routines.json")]), ["routines-changed"]);
         // 설정·이미지·순서 파일과 임시 파일은 아무 이벤트도 내지 않는다
         assert!(classify(root, &[p(".settings.json"), p(".assets/img.png"), p(".todos.json.tmp")]).is_empty());
         // 섞여 있으면 각각 한 번씩

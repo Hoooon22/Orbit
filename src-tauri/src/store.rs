@@ -24,6 +24,7 @@ fn file_of(name: &str) -> Result<&'static str, String> {
         "events" => Ok(".events.json"),
         "timers" => Ok(".timers.json"),
         "worklog" => Ok(".worklog.json"),
+        "routines" => Ok(".routines.json"),
         _ => Err(format!("알 수 없는 목록입니다: {name}")),
     }
 }

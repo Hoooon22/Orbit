@@ -187,7 +187,7 @@ export const setAutostart = (enabled: boolean) => invoke<void>("set_autostart", 
 
 // 노트 루트의 JSON 목록 파일(.todos.json 등)을 항목 단위로 고친다.
 // 변경이 끝나면 Rust가 "<name>-changed"를 모든 창에 보낸다.
-export type ListName = "todos" | "events" | "timers" | "worklog";
+export type ListName = "todos" | "events" | "timers" | "worklog" | "routines";
 export const listItems = <T>(name: ListName) => invoke<T[]>("list_items", { name });
 export const listAdd = (name: ListName, item: object) => invoke<void>("list_add", { name, item });
 // patch에서 null인 필드는 지워진다 (undefined는 직렬화되지 않으므로 null로 보낼 것)

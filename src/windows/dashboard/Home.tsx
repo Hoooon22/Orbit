@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { QUICK_MEMO } from "../../shared/api";
-import Icon from "../../shared/Icon";
+import { todayStr } from "../../shared/dates";
 import { describeParsed, parseTodoInput } from "../../shared/todoParse";
 import Editor from "../../modules/memo/Editor";
-import { collectNotePaths, useMemoStore } from "../../modules/memo/store";
+import RoutinePanel from "../../modules/routine/RoutinePanel";
+import { doneToday, useRoutines } from "../../modules/routine/store";
 import { pendingNow, useTodos } from "../../modules/todo/store";
 import TodoPanel from "../../modules/todo/TodoPanel";
 import HomeTimers from "../../modules/timer/HomeTimers";
@@ -12,29 +13,19 @@ import ClipboardPanel from "../../modules/clipboard/ClipboardPanel";
 type Props = {
   onOpenTodos: () => void;
   onOpenTimer: () => void;
-  onOpenMemo: (path: string) => void;
 };
 
-function noteName(path: string): string {
-  return (path.split("/").pop() ?? path).replace(/\.md$/i, "");
-}
-
-// 대시보드 홈: 한 화면에 할 일·타이머 / 빠른 메모 / 즐겨찾기·클립보드
-export default function Home({ onOpenTodos, onOpenTimer, onOpenMemo }: Props) {
+// 대시보드 홈: 한 화면에 할 일·타이머 / 빠른 메모 / 매일 루틴·클립보드
+export default function Home({ onOpenTodos, onOpenTimer }: Props) {
   const todos = useTodos((s) => s.todos);
   const addTodo = useTodos((s) => s.add);
   const [draft, setDraft] = useState("");
   const preview = describeParsed(parseTodoInput(draft));
   const pending = pendingNow(todos);
 
-  // 즐겨찾기 중 실제로 있는 메모만 (메모 화면의 목록과 같은 순서)
-  const tree = useMemoStore((s) => s.tree);
-  const favorites = useMemoStore((s) => s.favorites);
-  const visibleFavorites = useMemo(() => {
-    const paths = new Set<string>();
-    collectNotePaths(tree, paths);
-    return favorites.filter((p) => paths.has(p));
-  }, [tree, favorites]);
+  // 오늘 아직 안 한 루틴 수
+  const today = todayStr();
+  const routinesLeft = useRoutines((s) => s.routines.filter((r) => !doneToday(r, today)).length);
 
   // 홈의 입력은 늘 당장 할 일로 들어간다. 장기로 보내는 건 행의 🗂로.
   const submitTodo = () => {
@@ -96,22 +87,11 @@ export default function Home({ onOpenTodos, onOpenTimer, onOpenMemo }: Props) {
       </section>
 
       <section className="home-col">
-        <h2 className="home-title">즐겨찾기</h2>
-        <div className="home-card home-fav">
-          {visibleFavorites.length === 0 ? (
-            <div className="clip-empty">메모 화면에서 ☆를 누르면 여기에 모입니다</div>
-          ) : (
-            <ul className="fav-list">
-              {visibleFavorites.map((path) => (
-                <li key={path} className="fav-item">
-                  <button className="fav-row" onClick={() => onOpenMemo(path)} title={path}>
-                    <span className="pinned-icon"><Icon name="star" /></span>
-                    <span className="fav-label">{noteName(path)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+        <h2 className="home-title">
+          매일 루틴 {routinesLeft > 0 && <span className="home-count">{routinesLeft}</span>}
+        </h2>
+        <div className="home-card home-routine">
+          <RoutinePanel />
         </div>
         <h2 className="home-title">클립보드</h2>
         <div className="home-card home-clip">

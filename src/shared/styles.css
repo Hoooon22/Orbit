@@ -4388,15 +4388,15 @@ body.dashboard-window {
   padding-bottom: 40px;
 }
 
-/* 즐겨찾기한 메모 목록. 클릭하면 메모 화면에서 연다 */
-.home-fav {
+/* 매일 루틴 (modules/routine/RoutinePanel.tsx): 입력줄 + 체크 목록. 행 모양은 할 일과 같다 */
+.home-routine {
   flex: 0 0 46%;
-  padding: 6px 4px;
-  overflow-y: auto;
 }
 
-.home-fav .fav-row {
-  cursor: pointer;
+.home-routine .routine-rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* 런처 화면 맨 위의 실행 칸 (홈에 있던 것을 옮김) */

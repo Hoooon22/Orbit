@@ -5,6 +5,7 @@ import { captureStart } from "../../shared/api";
 import { useSettings } from "../../shared/stores/settings";
 import { reportError, useError } from "../../shared/stores/error";
 import { useMemoStore } from "../../modules/memo/store";
+import { useRoutines } from "../../modules/routine/store";
 import { useTodos } from "../../modules/todo/store";
 import { useEvents } from "../../modules/calendar/store";
 import { useGoogle } from "../../modules/calendar/googleStore";
@@ -148,6 +149,7 @@ export default function Dashboard() {
     void useSettings.getState().init();
     useMemoStore.getState().init();
     useTodos.getState().init();
+    useRoutines.getState().init();
     useEvents.getState().init();
     useGoogle.getState().init();
     useClipboard.getState().init();
@@ -339,7 +341,6 @@ export default function Dashboard() {
             <Home
               onOpenTodos={() => setView("todo")}
               onOpenTimer={() => setView("timer")}
-              onOpenMemo={openMemo}
             />
           )}
           {view === "ai" && <TerminalView />}
