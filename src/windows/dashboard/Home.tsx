@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { QUICK_MEMO } from "../../shared/api";
-import { todayStr } from "../../shared/dates";
 import { describeParsed, parseTodoInput } from "../../shared/todoParse";
 import Editor from "../../modules/memo/Editor";
 import RoutinePanel from "../../modules/routine/RoutinePanel";
-import { doneToday, useRoutines } from "../../modules/routine/store";
+import { doneToday, useRoutineDay, useRoutines } from "../../modules/routine/store";
 import { pendingNow, useTodos } from "../../modules/todo/store";
 import TodoPanel from "../../modules/todo/TodoPanel";
 import HomeTimers from "../../modules/timer/HomeTimers";
@@ -24,7 +23,7 @@ export default function Home({ onOpenTodos, onOpenTimer }: Props) {
   const pending = pendingNow(todos);
 
   // 오늘 아직 안 한 루틴 수
-  const today = todayStr();
+  const today = useRoutineDay();
   const routinesLeft = useRoutines((s) => s.routines.filter((r) => !doneToday(r, today)).length);
 
   // 홈의 입력은 늘 당장 할 일로 들어간다. 장기로 보내는 건 행의 🗂로.

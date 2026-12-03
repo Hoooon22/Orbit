@@ -1,14 +1,32 @@
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
-import { listAdd, listItems, listPatch, listRemove } from "../../shared/api";
-import { todayStr } from "../../shared/dates";
+import { listAdd, listItems, listMove, listPatch, listRemove } from "../../shared/api";
 import { reportError } from "../../shared/stores/error";
 
-// 매일 루틴: 날마다 되풀이하는 일. 체크하면 그날 날짜(doneOn)를 적어 두고,
-// 날짜가 바뀌면 doneOn이 오늘과 달라져 저절로 다시 안 한 상태가 된다(따로 초기화하지 않음).
+// 매일 루틴: 날마다 되풀이하는 일. 체크하면 그 "루틴 날짜"(doneOn)를 적어 두고,
+// 루틴 날짜가 바뀌면 doneOn이 오늘과 달라져 저절로 다시 안 한 상태가 된다(따로 초기화하지 않음).
 export type Routine = { id: string; text: string; doneOn?: string };
 
-export const doneToday = (r: Routine, today: string) => r.doneOn === today;
+// 루틴의 하루는 자정이 아니라 아침 9시에 바뀐다 (9시 전은 아직 전날로 친다)
+export const RESET_HOUR = 9;
+export function routineDay(now = new Date()): string {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() - RESET_HOUR);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// 지금의 루틴 날짜. 창을 켜 둔 채 9시를 넘겨도 체크가 풀리게 1분마다 다시 본다
+export function useRoutineDay(): string {
+  const [day, setDay] = useState(() => routineDay());
+  useEffect(() => {
+    const t = window.setInterval(() => setDay(routineDay()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  return day;
+}
+
+export const doneToday =(r: Routine, today: string) => r.doneOn === today;
 
 type RoutineStore = {
   routines: Routine[];
@@ -17,6 +35,7 @@ type RoutineStore = {
   rename: (id: string, text: string) => void;
   setDone: (id: string, done: boolean) => void;
   remove: (id: string) => void;
+  reorder: (dragged: string, target: string, before: boolean) => void;
 };
 
 // 할 일 스토어와 같은 방식: 진실은 디스크(.routines.json), 여기는 읽기 캐시 + 낙관적 반영
@@ -58,11 +77,27 @@ export const useRoutines = create<RoutineStore>((set, get) => {
 
     rename: (id, text) => patch(id, { text }),
 
-    setDone: (id, done) => patch(id, { doneOn: done ? todayStr() : null }),
+    setDone: (id, done) => patch(id, { doneOn: done ? routineDay() : null }),
 
     remove: (id) => {
       set({ routines: get().routines.filter((r) => r.id !== id) });
       listRemove("routines", id).catch(reportError);
+    },
+
+    // 드래그 순서 변경: dragged를 target 앞/뒤로 옮긴다 (할 일과 같은 방식)
+    reorder: (dragged, target, before) => {
+      if (dragged === target) return;
+      const prev = get().routines;
+      const item = prev.find((r) => r.id === dragged);
+      if (!item) return;
+      const without = prev.filter((r) => r.id !== dragged);
+      const ti = without.findIndex((r) => r.id === target);
+      if (ti === -1) return;
+      const at = before ? ti : ti + 1;
+      without.splice(at, 0, item);
+      set({ routines: without });
+      // Rust 커맨드는 "이 항목 앞으로"만 받으므로 뒤로 놓을 때는 다음 항목 앞으로 바꿔 보낸다
+      listMove("routines", dragged, without[at + 1]?.id ?? null).catch(reportError);
     },
   };
 });

@@ -1,22 +1,19 @@
-import { useEffect, useState } from "react";
-import { todayStr } from "../../shared/dates";
-import { doneToday, useRoutines } from "./store";
+import { useState } from "react";
+import { doneToday, useRoutineDay, useRoutines } from "./store";
 
-// 홈의 "매일 루틴" 칸: 입력줄에 적어 추가하고, 체크하면 오늘 한 것으로 남는다. 다음 날이면 체크가 풀린다.
+// 홈의 "매일 루틴" 칸: 입력줄에 적어 추가하고, 체크하면 오늘 한 것으로 남는다. 다음 날 아침 9시에 체크가 풀린다.
+// 행 왼쪽 손잡이를 끌어 순서를 바꾼다.
 export default function RoutinePanel() {
   const routines = useRoutines((s) => s.routines);
   const add = useRoutines((s) => s.add);
   const rename = useRoutines((s) => s.rename);
   const setDone = useRoutines((s) => s.setDone);
   const remove = useRoutines((s) => s.remove);
+  const reorder = useRoutines((s) => s.reorder);
   const [draft, setDraft] = useState("");
-
-  // 창을 켜 둔 채 자정을 넘겨도 체크가 풀리게 날짜를 1분마다 다시 본다
-  const [today, setToday] = useState(todayStr);
-  useEffect(() => {
-    const t = window.setInterval(() => setToday(todayStr()), 60_000);
-    return () => window.clearInterval(t);
-  }, []);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropAt, setDropAt] = useState<{ id: string; before: boolean } | null>(null);
+  const today = useRoutineDay();
 
   const submit = () => {
     add(draft);
@@ -45,7 +42,44 @@ export default function RoutinePanel() {
         {routines.map((r) => {
           const done = doneToday(r, today);
           return (
-            <li key={r.id} className={"todo-row" + (done ? " done" : "")}>
+            <li
+              key={r.id}
+              className={
+                "todo-row" +
+                (done ? " done" : "") +
+                (dropAt?.id === r.id ? (dropAt.before ? " drop-before" : " drop-after") : "")
+              }
+              onDragOver={(e) => {
+                if (!dragId || dragId === r.id) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                const box = e.currentTarget.getBoundingClientRect();
+                setDropAt({ id: r.id, before: e.clientY < box.top + box.height / 2 });
+              }}
+              onDragLeave={() => setDropAt((x) => (x?.id === r.id ? null : x))}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragId && dragId !== r.id && dropAt?.id === r.id) reorder(dragId, r.id, dropAt.before);
+                setDragId(null);
+                setDropAt(null);
+              }}
+            >
+              <span
+                className="todo-row-handle"
+                title="끌어서 순서 바꾸기"
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("application/x-routine", r.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  setDragId(r.id);
+                }}
+                onDragEnd={() => {
+                  setDragId(null);
+                  setDropAt(null);
+                }}
+              >
+                ⠿
+              </span>
               <input
                 type="checkbox"
                 checked={done}
