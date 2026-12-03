@@ -140,6 +140,13 @@ export const useBubble = create<BubbleStore>((set, get) => {
           });
         }
       });
+      // 루틴할 시간 (시각을 정해 둔 매일 루틴). 누르면 홈의 루틴 칸으로
+      void listen<{ id: string; text: string; time: string }[]>("routines-due", (e) => {
+        usePet.getState().playAction("alert", 6000);
+        for (const r of e.payload) {
+          get().push({ key: `routine-${r.id}`, title: r.text, body: `${r.time} 루틴할 시간이에요`, view: "home" });
+        }
+      });
       // 회의가 시작되면 한 번 알린다. 끝날 때는 조용히 (미뤄 둔 알림이 곧 따로 온다)
       void listen<Meeting | null>("meeting-changed", (e) => {
         const m = e.payload;

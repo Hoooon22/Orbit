@@ -5,15 +5,18 @@ import { reportError } from "../../shared/stores/error";
 import { describeParsed, parseTodoInput } from "../../shared/todoParse";
 import { pendingNow, useTodos } from "../../modules/todo/store";
 import TodoPanel from "../../modules/todo/TodoPanel";
+import RoutinePanel from "../../modules/routine/RoutinePanel";
+import { doneToday, useRoutineDay, useRoutines } from "../../modules/routine/store";
 import Editor from "../../modules/memo/Editor";
 import TerminalView from "../../modules/terminal/TerminalView";
 import PetSettings from "../orb/pet/PetSettings";
 
-type Tab = "memo" | "todo" | "later" | "ai" | "pet";
+type Tab = "memo" | "todo" | "routine" | "later" | "ai" | "pet";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "memo", label: "빠른 메모" },
   { id: "todo", label: "할 일" },
+  { id: "routine", label: "루틴" },
   { id: "later", label: "장기" },
   { id: "ai", label: "AI" },
   { id: "pet", label: "펫" },
@@ -54,11 +57,14 @@ function TodoAdd({ kind }: { kind: "now" | "later" }) {
 export default function PanelApp() {
   const loaded = useSettings((s) => s.loaded);
   const pending = useTodos((s) => pendingNow(s.todos));
+  const routineDay = useRoutineDay();
+  const routinesLeft = useRoutines((s) => s.routines.filter((r) => !doneToday(r, routineDay)).length);
   const [tab, setTab] = useState<Tab>("memo");
 
   useEffect(() => {
     void useSettings.getState().init();
     useTodos.getState().init();
+    useRoutines.getState().init();
   }, []);
 
   // Esc로 닫기 (입력창이 stopPropagation으로 막지 않았을 때만)
@@ -96,6 +102,7 @@ export default function PanelApp() {
           <button key={t.id} className={"panel-tab" + (tab === t.id ? " active" : "")} onClick={() => setTab(t.id)}>
             {t.label}
             {t.id === "todo" && pending > 0 && <span className="panel-tab-count">{pending}</span>}
+            {t.id === "routine" && routinesLeft > 0 && <span className="panel-tab-count">{routinesLeft}</span>}
           </button>
         ))}
       </nav>
@@ -109,6 +116,7 @@ export default function PanelApp() {
             <TodoPanel only="now" />
           </>
         )}
+        {tab === "routine" && <RoutinePanel />}
         {tab === "later" && (
           <>
             <TodoAdd kind="later" />

@@ -4393,10 +4393,44 @@ body.dashboard-window {
   flex: 0 0 46%;
 }
 
-.home-routine .routine-rows {
+.routine-rows {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+
+/* 루틴 알림 시각. 정하지 않은 행은 마우스를 올리거나 칸에 들어갔을 때만 보인다 */
+.routine-time {
+  flex-shrink: 0;
+  padding: 1px 2px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+  outline: none;
+}
+
+[data-theme="light"] .routine-time {
+  color-scheme: light;
+}
+
+.routine-time:hover,
+.routine-time:focus {
+  border-color: var(--border);
+  background: var(--bg-panel);
+}
+
+.routine-time.empty {
+  color: var(--fg-dim);
+  opacity: 0;
+}
+
+.todo-row:hover .routine-time.empty,
+.routine-time.empty:focus {
+  opacity: 1;
 }
 
 /* 런처 화면 맨 위의 실행 칸 (홈에 있던 것을 옮김) */

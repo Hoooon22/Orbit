@@ -2,13 +2,14 @@ import { useState } from "react";
 import { doneToday, useRoutineDay, useRoutines } from "./store";
 
 // 홈의 "매일 루틴" 칸: 입력줄에 적어 추가하고, 체크하면 오늘 한 것으로 남는다. 다음 날 아침 9시에 체크가 풀린다.
-// 행 왼쪽 손잡이를 끌어 순서를 바꾼다.
+// 행 왼쪽 손잡이를 끌어 순서를 바꾸고, 오른쪽 시각 칸에 시각을 적으면 그때 펫이 알려 준다. 펫 패널의 루틴 탭도 이걸 쓴다.
 export default function RoutinePanel() {
   const routines = useRoutines((s) => s.routines);
   const add = useRoutines((s) => s.add);
   const rename = useRoutines((s) => s.rename);
   const setDone = useRoutines((s) => s.setDone);
   const remove = useRoutines((s) => s.remove);
+  const setTime = useRoutines((s) => s.setTime);
   const reorder = useRoutines((s) => s.reorder);
   const [draft, setDraft] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
@@ -105,6 +106,14 @@ export default function RoutinePanel() {
                     e.currentTarget.blur();
                   }
                 }}
+              />
+              <input
+                type="time"
+                className={"routine-time" + (r.time ? "" : " empty")}
+                value={r.time ?? ""}
+                title={r.time ? "이 시각에 펫이 알려 줍니다 (지우면 알림 끔)" : "알림 시각 정하기"}
+                aria-label={`알림 시각: ${r.text}`}
+                onChange={(e) => setTime(r.id, e.target.value || null)}
               />
               <button
                 className="todo-row-act del"

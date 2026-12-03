@@ -83,12 +83,62 @@ fn due(todos: &[Value], ledger: &HashMap<String, u64>, now: u64) -> Vec<Fired> {
         .collect()
 }
 
-/// 순수 함수: 삭제된 할 일의 원장 항목 정리. 지운 게 있으면 true.
-fn prune(ledger: &mut HashMap<String, u64>, todos: &[Value]) -> bool {
+/// 순수 함수: 삭제된 할 일·루틴의 원장 항목 정리. 지운 게 있으면 true.
+/// 루틴은 원장에 `routine:<id>`로 적는다 (값은 그날 알림 시각).
+fn prune(ledger: &mut HashMap<String, u64>, todos: &[Value], routines: &[Value]) -> bool {
     let ids: HashSet<&str> = todos.iter().filter_map(|t| t.get("id")?.as_str()).collect();
+    let routine_ids: HashSet<&str> = routines.iter().filter_map(|t| t.get("id")?.as_str()).collect();
     let before = ledger.len();
-    ledger.retain(|id, _| ids.contains(id.as_str()));
+    ledger.retain(|id, _| match id.strip_prefix(ROUTINE_KEY) {
+        Some(rid) => routine_ids.contains(rid),
+        None => ids.contains(id.as_str()),
+    });
     ledger.len() != before
+}
+
+const ROUTINE_KEY: &str = "routine:";
+/// 루틴의 하루는 아침 9시에 바뀐다 (프런트 modules/routine/store.ts의 RESET_HOUR와 같아야 한다)
+const ROUTINE_RESET_HOUR: i64 = 9;
+
+/// 루틴할 시간 알림 한 건 (오브 말풍선·토스트용)
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct RoutineDue {
+    pub id: String,
+    pub text: String,
+    pub time: String,
+}
+
+/// 순수 함수: 지금 알려야 할 루틴과 원장에 적을 값(오늘 그 시각).
+/// 시각(time "HH:MM")이 있고, 오늘 그 시각이 지났고, 이번 루틴 날짜에 아직 체크하지 않았고,
+/// 오늘 이미 알리지 않은 것. 한 시간 넘게 지난 시각은 알리지 않는다 — 회의·일시중지로 조금 밀린 알림은
+/// 풀리면 오지만, 앱을 한참 뒤에 켰거나 이미 지난 시각으로 새로 정했을 때 뒤늦게 울리지는 않는다.
+fn routines_due(
+    routines: &[Value],
+    ledger: &HashMap<String, u64>,
+    now: chrono::NaiveDateTime,
+) -> Vec<(RoutineDue, u64)> {
+    let day = (now - chrono::Duration::hours(ROUTINE_RESET_HOUR)).format("%Y-%m-%d").to_string();
+    routines
+        .iter()
+        .filter_map(|r| {
+            let id = r.get("id")?.as_str()?;
+            let time = r.get("time")?.as_str()?;
+            let t = chrono::NaiveTime::parse_from_str(time, "%H:%M").ok()?;
+            if r.get("doneOn").and_then(Value::as_str) == Some(day.as_str()) {
+                return None;
+            }
+            let at = now.date().and_time(t);
+            let stamp = at.and_utc().timestamp_millis() as u64;
+            if at > now
+                || now - at > chrono::Duration::hours(1)
+                || ledger.get(&format!("{ROUTINE_KEY}{id}")) == Some(&stamp)
+            {
+                return None;
+            }
+            let text = r.get("text").and_then(Value::as_str).unwrap_or("").to_string();
+            Some((RoutineDue { id: id.into(), text, time: time.into() }, stamp))
+        })
+        .collect()
 }
 
 fn time_label(ms: u64) -> String {
@@ -159,20 +209,39 @@ pub fn tick(app: &AppHandle) {
         return;
     }
     let todos = crate::store::load_list(&root.0, "todos").unwrap_or_default();
+    let routines = crate::store::load_list(&root.0, "routines").unwrap_or_default();
     let now = now_ms();
-    let fired = {
+    let (fired, routine_due) = {
         let Ok(mut ledger) = state.ledger.lock() else { return };
         let fired = due(&todos, &ledger, now);
-        let pruned = prune(&mut ledger, &todos);
+        let routine_due = routines_due(&routines, &ledger, chrono::Local::now().naive_local());
+        let pruned = prune(&mut ledger, &todos, &routines);
         for f in &fired {
             ledger.insert(f.id.clone(), f.remind_at);
         }
-        if pruned || !fired.is_empty() {
+        for (r, stamp) in &routine_due {
+            ledger.insert(format!("{ROUTINE_KEY}{}", r.id), *stamp);
+        }
+        if pruned || !fired.is_empty() || !routine_due.is_empty() {
             let _ = std::fs::create_dir_all(&local.0);
             let _ = crate::store::save_atomic(&local.0.join(LEDGER), &*ledger);
         }
-        fired
+        (fired, routine_due.into_iter().map(|(r, _)| r).collect::<Vec<_>>())
     };
+    // 루틴할 시간: 오브가 보이면 펫 말풍선이, 숨겨져 있으면 토스트가 알린다. 닫지 않은 알림 목록에는 넣지 않는다
+    if !routine_due.is_empty() {
+        if !orb_shown(app) {
+            for r in &routine_due {
+                let _ = app
+                    .notification()
+                    .builder()
+                    .title(&r.text)
+                    .body(format!("{} 루틴할 시간이에요", r.time))
+                    .show();
+            }
+        }
+        let _ = app.emit("routines-due", &routine_due);
+    }
     if fired.is_empty() {
         return;
     }
@@ -261,8 +330,50 @@ mod tests {
     fn prune_drops_deleted_todos() {
         let todos = vec![todo("keep", Some(1), false)];
         let mut ledger = HashMap::from([("keep".to_string(), 1), ("gone".to_string(), 2)]);
-        assert!(prune(&mut ledger, &todos));
+        assert!(prune(&mut ledger, &todos, &[]));
         assert_eq!(ledger.len(), 1);
-        assert!(!prune(&mut ledger, &todos));
+        assert!(!prune(&mut ledger, &todos, &[]));
+    }
+
+    fn at(d: u32, h: u32, m: u32) -> chrono::NaiveDateTime {
+        chrono::NaiveDate::from_ymd_opt(2026, 12, d).unwrap().and_hms_opt(h, m, 0).unwrap()
+    }
+
+    #[test]
+    fn routine_fires_once_a_day_when_time_arrives() {
+        let routines = vec![
+            json!({"id": "a", "text": "운동", "time": "18:30"}),
+            json!({"id": "notime", "text": "물"}),
+            json!({"id": "done", "text": "약", "time": "10:00", "doneOn": "2026-12-03"}),
+        ];
+        let mut ledger = HashMap::new();
+        assert!(routines_due(&routines, &ledger, at(3, 18, 29)).is_empty()); // 아직 전
+        let due = routines_due(&routines, &ledger, at(3, 18, 30));
+        assert_eq!(due.len(), 1);
+        assert_eq!(due[0].0, RoutineDue { id: "a".into(), text: "운동".into(), time: "18:30".into() });
+        assert_eq!(routines_due(&routines, &ledger, at(3, 19, 30)).len(), 1); // 조금 밀려도 온다
+        assert!(routines_due(&routines, &ledger, at(3, 19, 31)).is_empty()); // 한 시간 넘게 지나면 안 온다
+        ledger.insert("routine:a".into(), due[0].1);
+        assert!(routines_due(&routines, &ledger, at(3, 18, 31)).is_empty()); // 오늘은 이미 알림
+        assert_eq!(routines_due(&routines, &ledger, at(4, 18, 30)).len(), 1); // 다음 날 다시
+        assert_eq!(routines_due(&routines, &ledger, at(4, 10, 0)).len(), 1); // 어제 체크한 것도 다음 날엔 풀려서 온다
+    }
+
+    #[test]
+    fn routine_done_before_nine_counts_for_previous_day() {
+        // 새벽 1시에 체크하면 전날(12-02) 루틴으로 적힌다 → 3일 10시 알림은 그대로 온다
+        let routines = vec![json!({"id": "a", "text": "약", "time": "10:00", "doneOn": "2026-12-02"})];
+        assert_eq!(routines_due(&routines, &HashMap::new(), at(3, 10, 0)).len(), 1);
+        // 9시 전 시각의 루틴은 전날 루틴 날짜로 본다: 전날 체크했으면 알리지 않는다
+        let early = vec![json!({"id": "b", "text": "스트레칭", "time": "07:00", "doneOn": "2026-12-02"})];
+        assert!(routines_due(&early, &HashMap::new(), at(3, 7, 0)).is_empty());
+    }
+
+    #[test]
+    fn prune_keeps_live_routine_keys() {
+        let routines = vec![json!({"id": "a", "text": "운동"})];
+        let mut ledger = HashMap::from([("routine:a".to_string(), 1), ("routine:gone".to_string(), 2)]);
+        assert!(prune(&mut ledger, &[], &routines));
+        assert_eq!(ledger.keys().collect::<Vec<_>>(), ["routine:a"]);
     }
 }
