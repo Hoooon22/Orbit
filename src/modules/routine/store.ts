@@ -7,7 +7,8 @@ import { reportError } from "../../shared/stores/error";
 // 매일 루틴: 날마다 되풀이하는 일. 체크하면 그 "루틴 날짜"(doneOn)를 적어 두고,
 // 루틴 날짜가 바뀌면 doneOn이 오늘과 달라져 저절로 다시 안 한 상태가 된다(따로 초기화하지 않음).
 // time("HH:MM")을 정해 두면 그 시각에 아직 안 한 루틴을 펫이 알려 준다 (Rust reminders.rs가 매 분 검사).
-export type Routine = { id: string; text: string; doneOn?: string; time?: string };
+// note는 행의 📝 메모 창에 적은 메모로, 날이 바뀌어도 남는다.
+export type Routine = { id: string; text: string; doneOn?: string; time?: string; note?: string };
 
 // 루틴의 하루는 자정이 아니라 아침 9시에 바뀐다 (9시 전은 아직 전날로 친다)
 export const RESET_HOUR = 9;
@@ -36,6 +37,7 @@ type RoutineStore = {
   rename: (id: string, text: string) => void;
   setDone: (id: string, done: boolean) => void;
   setTime: (id: string, time: string | null) => void; // null이면 알림 끔
+  setNote: (id: string, note: string | null) => void; // null이면 메모 지움
   remove: (id: string) => void;
   reorder: (dragged: string, target: string, before: boolean) => void;
 };
@@ -50,7 +52,7 @@ export const useRoutines = create<RoutineStore>((set, get) => {
       .catch(reportError);
 
   // 값을 없앨 때는 null로 보낸다 (undefined는 직렬화되지 않음)
-  const patch = (id: string, p: { text?: string; doneOn?: string | null; time?: string | null }) => {
+  const patch = (id: string, p: { text?: string; doneOn?: string | null; time?: string | null; note?: string | null }) => {
     const local = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? undefined]));
     set({ routines: get().routines.map((r) => (r.id === id ? { ...r, ...local } : r)) });
     listPatch("routines", id, p).catch(reportError);
@@ -79,6 +81,8 @@ export const useRoutines = create<RoutineStore>((set, get) => {
     setDone: (id, done) => patch(id, { doneOn: done ? routineDay() : null }),
 
     setTime: (id, time) => patch(id, { time }),
+
+    setNote: (id, note) => patch(id, { note }),
 
     remove: (id) => {
       set({ routines: get().routines.filter((r) => r.id !== id) });

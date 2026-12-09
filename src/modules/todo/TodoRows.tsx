@@ -3,6 +3,7 @@ import type { Todo } from "../../shared/api";
 import { todayStr } from "../../shared/dates";
 import { diffDays, weekdayKo } from "../calendar/calendar";
 import DuePopover from "./DuePopover";
+import NotePopover from "./NotePopover";
 import { deadline, isNow, useTodos } from "./store";
 
 type Props = {
@@ -64,7 +65,7 @@ function TodoText({ text, onCommit }: { text: string; onCommit: (v: string) => v
 }
 
 // 할 일 목록 한 묶음 (홈·펫 패널·전체 화면 공통). 행은 체크 · 본문 · 날짜 칸이고,
-// 마우스를 올리면 끌기 손잡이와 묶음 이동·삭제가 나타난다. 날짜 칸을 누르면 날짜 창이 뜬다.
+// 마우스를 올리면 끌기 손잡이와 메모·묶음 이동·삭제가 나타난다. 날짜 칸을 누르면 날짜 창, 📝를 누르면 메모 창이 뜬다.
 export default function TodoRows({ items, empty, className, onDraggingChange }: Props) {
   const patch = useTodos((s) => s.patch);
   const remove = useTodos((s) => s.remove);
@@ -72,6 +73,7 @@ export default function TodoRows({ items, empty, className, onDraggingChange }: 
   const [dragId, setDragIdState] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<{ id: string; before: boolean } | null>(null);
   const [due, setDueFor] = useState<{ id: string; anchor: HTMLElement } | null>(null);
+  const [note, setNoteFor] = useState<{ id: string; anchor: HTMLElement } | null>(null);
   const today = todayStr();
 
   const setDragId = (id: string | null) => {
@@ -79,6 +81,7 @@ export default function TodoRows({ items, empty, className, onDraggingChange }: 
     onDraggingChange?.(id);
   };
   const dueTodo = due && items.find((t) => t.id === due.id);
+  const noteTodo = note && items.find((t) => t.id === note.id);
 
   return (
     <ul className={"todo-rows" + (className ? " " + className : "")}>
@@ -134,6 +137,16 @@ export default function TodoRows({ items, empty, className, onDraggingChange }: 
             />
             <TodoText text={t.text} onCommit={(v) => patch(t.id, { text: v })} />
             <button
+              className={"todo-row-act note" + (t.note ? " has" : "") + (note?.id === t.id ? " open" : "")}
+              title={t.note || "메모 적기"}
+              aria-label={`메모: ${t.text || "(내용 없음)"}`}
+              onClick={(e) =>
+                setNoteFor(note?.id === t.id ? null : { id: t.id, anchor: e.currentTarget })
+              }
+            >
+              📝
+            </button>
+            <button
               className={"todo-row-due" + (label ? "" : " empty") + (due?.id === t.id ? " open" : "")}
               title={label ? "날짜·시각·알림 바꾸기" : "날짜 정하기"}
               onClick={(e) =>
@@ -163,6 +176,15 @@ export default function TodoRows({ items, empty, className, onDraggingChange }: 
       })}
       {items.length === 0 && empty && <li className="todo-rows-empty">{empty}</li>}
       {dueTodo && due && <DuePopover todo={dueTodo} anchor={due.anchor} onClose={() => setDueFor(null)} />}
+      {noteTodo && note && (
+        <NotePopover
+          key={note.id}
+          note={noteTodo.note}
+          anchor={note.anchor}
+          onSave={(v) => patch(note.id, { note: v })}
+          onClose={() => setNoteFor(null)}
+        />
+      )}
     </ul>
   );
 }

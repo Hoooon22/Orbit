@@ -1,8 +1,10 @@
 import { useState } from "react";
+import NotePopover from "../todo/NotePopover";
 import { doneToday, useRoutineDay, useRoutines } from "./store";
 
 // 홈의 "매일 루틴" 칸: 입력줄에 적어 추가하고, 체크하면 오늘 한 것으로 남는다. 다음 날 아침 9시에 체크가 풀린다.
 // 행 왼쪽 손잡이를 끌어 순서를 바꾸고, 오른쪽 시각 칸에 시각을 적으면 그때 펫이 알려 준다. 펫 패널의 루틴 탭도 이걸 쓴다.
+// 📝를 누르면 그 루틴에 메모를 적는 작은 창이 뜬다 (할 일과 같은 창).
 export default function RoutinePanel() {
   const routines = useRoutines((s) => s.routines);
   const add = useRoutines((s) => s.add);
@@ -11,6 +13,9 @@ export default function RoutinePanel() {
   const remove = useRoutines((s) => s.remove);
   const setTime = useRoutines((s) => s.setTime);
   const reorder = useRoutines((s) => s.reorder);
+  const setNote = useRoutines((s) => s.setNote);
+  const [note, setNoteFor] = useState<{ id: string; anchor: HTMLElement } | null>(null);
+  const noteRoutine = note && routines.find((r) => r.id === note.id);
   const [draft, setDraft] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<{ id: string; before: boolean } | null>(null);
@@ -107,6 +112,16 @@ export default function RoutinePanel() {
                   }
                 }}
               />
+              <button
+                className={"todo-row-act note" + (r.note ? " has" : "") + (note?.id === r.id ? " open" : "")}
+                title={r.note || "메모 적기"}
+                aria-label={`메모: ${r.text}`}
+                onClick={(e) =>
+                  setNoteFor(note?.id === r.id ? null : { id: r.id, anchor: e.currentTarget })
+                }
+              >
+                📝
+              </button>
               <input
                 type="time"
                 className={"routine-time" + (r.time ? "" : " empty")}
@@ -130,6 +145,15 @@ export default function RoutinePanel() {
           <li className="todo-rows-empty">날마다 할 일을 적어 두면 매일 새로 체크할 수 있습니다</li>
         )}
       </ul>
+      {noteRoutine && note && (
+        <NotePopover
+          key={note.id}
+          note={noteRoutine.note}
+          anchor={note.anchor}
+          onSave={(v) => setNote(note.id, v ?? null)}
+          onClose={() => setNoteFor(null)}
+        />
+      )}
     </>
   );
 }

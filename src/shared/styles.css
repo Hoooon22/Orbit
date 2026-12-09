@@ -1297,10 +1297,46 @@ button {
   color: var(--danger);
 }
 
+/* 메모 버튼: 메모가 있는 행은 늘 보이고 강조색 */
+.todo-row-act.note.has,
+.todo-row-act.note.open {
+  opacity: 1;
+}
+
+.todo-row-act.note.has {
+  color: var(--accent);
+}
+
 .todo-rows-empty {
   color: var(--fg-dim);
   font-size: 12px;
   padding: 3px 6px;
+}
+
+/* 메모 창 (할 일·루틴 공통): 글상자 하나. 벗어나면 저장된다 */
+.note-pop {
+  position: fixed;
+  z-index: 31;
+  width: 240px;
+  padding: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+}
+
+.note-pop textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 96px;
+  padding: 5px 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
 }
 
 /* 날짜 창: 자주 쓰는 날짜 → 달력 → 시각·알림 → 종료일·지우기. 고르는 즉시 저장된다 */
