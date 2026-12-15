@@ -572,6 +572,7 @@ pub fn run() {
             assistant::assistant_send,
             assistant::assistant_stop,
             assistant::assistant_new,
+            assistant::assistant_clear,
             assistant::assistant_set_config
         ])
         .run(tauri::generate_context!())

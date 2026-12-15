@@ -912,6 +912,19 @@ pub fn assistant_new(app: AppHandle, state: State<AssistantState>) -> Result<(),
     start(app, &state, end_session)
 }
 
+/// "/clear": 지금 대화를 요약 없이 버린다
+#[tauri::command]
+pub fn assistant_clear(app: AppHandle, state: State<AssistantState>) -> Result<(), String> {
+    if state.busy.load(Ordering::SeqCst) {
+        return Err("오르빗이 아직 일하는 중입니다.".into());
+    }
+    *state.session.lock().map_err(|e| e.to_string())? = Session::default();
+    state.save_session();
+    state.set_error(None);
+    let _ = app.emit("assistant-changed", ());
+    Ok(())
+}
+
 /// API 키·모델 저장. 넘기지 않은 값은 그대로 둔다. 빈 문자열이면 지운다(모델은 기본값으로).
 #[tauri::command]
 pub fn assistant_set_config(

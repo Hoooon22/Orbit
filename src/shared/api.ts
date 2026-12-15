@@ -171,6 +171,7 @@ export const assistantSend = (text: string) => invoke<void>("assistant_send", { 
 export const assistantStop = () => invoke<void>("assistant_stop");
 // 지금 대화를 요약해 비서/대화 폴더에 남기고 비운다
 export const assistantNew = () => invoke<void>("assistant_new");
+export const assistantClear = () => invoke<void>("assistant_clear"); // 요약 없이 버림
 // 넘기지 않은 값은 그대로. 키는 Rust만 들고 있고 프런트로 돌아오지 않는다
 export const assistantSetConfig = (config: { apiKey?: string; model?: string }) =>
   invoke<void>("assistant_set_config", config);

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
-import { assistantNew, assistantSend, assistantState, assistantStop } from "../../shared/api";
+import { assistantClear, assistantNew, assistantSend, assistantState, assistantStop } from "../../shared/api";
 import type { AssistantView } from "../../shared/api";
 
 type AssistantStore = {
@@ -11,6 +11,7 @@ type AssistantStore = {
   send: (text: string) => void;
   stop: () => void;
   newChat: () => void;
+  clear: () => void;
 };
 
 // 대화는 Rust(assistant.rs)가 들고 있다. 여기는 화면용 캐시로, assistant-changed가 오면 다시 읽는다.
@@ -46,6 +47,10 @@ export const useAssistant = create<AssistantStore>((set, get) => {
     newChat: () => {
       set({ failure: "" });
       assistantNew().catch(fail);
+    },
+    clear: () => {
+      set({ failure: "" });
+      assistantClear().catch(fail);
     },
   };
 });

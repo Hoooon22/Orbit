@@ -30,6 +30,7 @@ export default function PanelApp() {
   const pinned = useSettings((s) => s.settings.panelPinned);
   const [open, setOpen] = useState(false); // 창이 떠 있는지 (Rust가 panel-changed로 알려 준다)
   const [draft, setDraft] = useState("");
+  const [pick, setPick] = useState(0); // "/" 명령 목록에서 고른 줄
   const pinnedRef = useRef(pinned);
   pinnedRef.current = pinned;
   const input = useRef<HTMLTextAreaElement>(null);
@@ -84,7 +85,7 @@ export default function PanelApp() {
         dragProbe()
           .then(([cx, cy]) => {
             const el = document.elementFromPoint((cx - pos.x) / scale, (cy - pos.y) / scale);
-            const over = !!el?.closest(".chat-msg, .chat-bar, button");
+            const over = !!el?.closest(".chat-msg, .chat-bar, .chat-cmds, button");
             if (stopped || over !== ignoring) return;
             ignoring = !over;
             return win.setIgnoreCursorEvents(ignoring);
@@ -125,6 +126,25 @@ export default function PanelApp() {
   const openDashboard = (target?: string) => {
     hidePanel().catch(reportError);
     showDashboard(target).catch(reportError);
+  };
+  // "/"로 시작하면 빠른 명령. 적는 대로 걸러 입력 막대 위에 보여 주고, Tab으로 완성·Enter로 실행한다
+  const commands: { name: string; hint: string; run: () => void }[] = [
+    { name: "clear", hint: "대화 지우기 (요약을 남기지 않음)", run: () => useAssistant.getState().clear() },
+    { name: "new", hint: "새 대화 (지금 대화는 요약 메모로 남김)", run: () => useAssistant.getState().newChat() },
+    { name: "today", hint: "오늘 할 일·일정 묻기", run: () => send("오늘 할 일과 일정 알려 줘") },
+    { name: "week", hint: "이번 주 일정 묻기", run: () => send("이번 주 일정 알려 줘") },
+    { name: "pin", hint: pinned ? "고정 풀기" : "채팅 고정", run: () => useSettings.getState().update({ panelPinned: !pinned }) },
+    { name: "open", hint: "Orbit 창 열기", run: () => openDashboard() },
+    { name: "memo", hint: "Orbit 창의 메모 열기", run: () => openDashboard("memo") },
+    { name: "todo", hint: "Orbit 창의 할 일 열기", run: () => openDashboard("todo") },
+    { name: "settings", hint: "설정 열기", run: () => openDashboard("settings") },
+  ];
+  const matches = /^\/\S*$/.test(draft) ? commands.filter((c) => c.name.startsWith(draft.slice(1).toLowerCase())) : [];
+  const picked = Math.min(pick, matches.length - 1);
+  const runCommand = (c: (typeof commands)[number]) => {
+    setDraft("");
+    c.run();
+    input.current?.focus();
   };
   // 말풍선도 막대도 아닌 빈 곳(비쳐 보이는 곳)을 누르면 닫는다. 고정 중에는 닫지 않는다
   const closeOnBackdrop = (e: MouseEvent) => {
@@ -202,17 +222,47 @@ export default function PanelApp() {
           Orbit 열기 ›
         </button>
       </div>
+      {matches.length > 0 && (
+        <div className="chat-cmds">
+          {matches.map((c, i) => (
+            <button key={c.name} className={i === picked ? "on" : ""} onMouseEnter={() => setPick(i)} onClick={() => runCommand(c)}>
+              <b>/{c.name}</b>
+              <span>{c.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className={"chat-bar" + (busy ? " busy" : "")} ref={bar}>
         <span className="dash-logo-orb" />
         <textarea
           ref={input}
           value={draft}
           rows={1}
-          placeholder="오르빗에게 말하기"
+          placeholder="오르빗에게 말하기  ( / 로 명령 )"
           spellCheck={false}
           autoFocus
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setPick(0);
+          }}
           onKeyDown={(e) => {
+            if (matches.length > 0) {
+              if (e.key === "Tab") {
+                e.preventDefault();
+                setDraft("/" + matches[picked].name);
+                return;
+              }
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setPick((picked + (e.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
+                return;
+              }
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                runCommand(matches[picked]);
+                return;
+              }
+            }
             // 한글 조합 중의 Enter는 글자 확정이지 전송이 아니다. Shift+Enter는 줄바꿈
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();

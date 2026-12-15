@@ -3904,6 +3904,42 @@ body.panel-window {
   flex: 1;
 }
 
+/* "/" 빠른 명령 목록: 입력 막대 바로 위 */
+.chat-cmds {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  animation: chat-in 0.14s ease-out;
+}
+
+.chat-cmds button {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  color: var(--fg-dim);
+  font-size: 12px;
+  text-align: left;
+}
+
+.chat-cmds button.on {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.chat-cmds b {
+  min-width: 68px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
 .chat-bar {
   display: flex;
   flex-shrink: 0;
