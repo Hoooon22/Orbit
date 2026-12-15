@@ -5,13 +5,14 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
 
 use crate::orb::ORB;
 
 pub const PANEL: &str = "panel";
 /// 논리 px. tauri.conf.json의 panel 창 크기와 같아야 한다.
-const SIZE: (f64, f64) = (380.0, 540.0);
+/// 높이는 상한이다 — 화면(작업 영역)이 이보다 낮으면 열 때 화면 높이에 맞춰 줄인다.
+const SIZE: (f64, f64) = (440.0, 960.0);
 const GAP: f64 = 8.0; // 펫과 패널 사이
 /// 펫을 눌러 패널을 닫을 때: 펫 창이 포커스를 가져가 패널이 먼저 숨고, 이어서 클릭의 toggle이 온다.
 /// 그 toggle이 패널을 다시 열지 않도록 방금 숨었으면 무시한다.
@@ -31,8 +32,8 @@ fn since(slot: &Mutex<Option<Instant>>) -> Option<Duration> {
     slot.lock().ok().and_then(|t| *t).map(|t| t.elapsed())
 }
 
-/// 펫 창을 기준으로 패널의 왼쪽 위(물리). 오른쪽에 자리가 없으면 왼쪽, 작업 영역 안으로 자른다.
-fn anchor(app: &AppHandle) -> Option<PhysicalPosition<i32>> {
+/// 펫 창을 기준으로 패널의 왼쪽 위와 크기(물리). 오른쪽에 자리가 없으면 왼쪽, 작업 영역 안으로 자른다.
+fn anchor(app: &AppHandle) -> Option<(PhysicalPosition<i32>, PhysicalSize<u32>)> {
     let orb = app.get_webview_window(ORB)?;
     let pos = orb.outer_position().ok()?;
     let size = orb.outer_size().ok()?;
@@ -44,15 +45,19 @@ fn anchor(app: &AppHandle) -> Option<PhysicalPosition<i32>> {
         .flatten()
         .or_else(|| app.primary_monitor().ok().flatten())?;
     let r = m.work_area();
-    let (pw, ph) = ((SIZE.0 * scale).round() as i32, (SIZE.1 * scale).round() as i32);
+    let pw = (SIZE.0 * scale).round() as i32;
+    let ph = ((SIZE.1 * scale).round() as i32).min(r.size.height as i32);
     let gap = (GAP * scale).round() as i32;
     let right = r.position.x + r.size.width as i32;
     let want = pos.x + size.width as i32 + gap;
     let x = if want + pw <= right { want } else { pos.x - pw - gap };
     let y = pos.y + size.height as i32 - ph;
-    Some(PhysicalPosition::new(
-        x.clamp(r.position.x, (right - pw).max(r.position.x)),
-        y.clamp(r.position.y, (r.position.y + r.size.height as i32 - ph).max(r.position.y)),
+    Some((
+        PhysicalPosition::new(
+            x.clamp(r.position.x, (right - pw).max(r.position.x)),
+            y.clamp(r.position.y, (r.position.y + r.size.height as i32 - ph).max(r.position.y)),
+        ),
+        PhysicalSize::new(pw as u32, ph as u32),
     ))
 }
 
@@ -84,7 +89,8 @@ fn notify(app: &AppHandle, open: bool) {
 #[tauri::command]
 pub fn open_panel(app: AppHandle) -> Result<(), String> {
     let w = app.get_webview_window(PANEL).ok_or("패널 창이 없습니다")?;
-    if let Some(p) = anchor(&app) {
+    if let Some((p, size)) = anchor(&app) {
+        let _ = w.set_size(size);
         let _ = w.set_position(p);
     }
     if let Some(s) = app.try_state::<PanelState>() {
