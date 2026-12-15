@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   applyShortcuts,
+  assistantSetConfig,
   autostartEnabled,
   backupDir,
   backupNotes,
@@ -16,6 +17,7 @@ import { fullTime, relativeTime } from "../../shared/dates";
 import { useSettings } from "../../shared/stores/settings";
 import { reportError } from "../../shared/stores/error";
 import { useGoogle } from "../../modules/calendar/googleStore";
+import { useAssistant } from "../../modules/assistant/store";
 import PetSettings from "../orb/pet/PetSettings";
 
 type Props = { onOpenLauncher: () => void };
@@ -52,8 +54,13 @@ export default function SettingsView({ onOpenLauncher }: Props) {
   const [backingUp, setBackingUp] = useState(false);
   const [backupMsg, setBackupMsg] = useState("");
   const lastBackup = settings.lastBackupAt ? new Date(settings.lastBackupAt).getTime() : null;
+  // 오르빗 비서: 키는 Rust만 들고 있어 "있는지"만 안다
+  const assistant = useAssistant((s) => s.view);
+  const [apiKey, setApiKey] = useState("");
+  const [aiMsg, setAiMsg] = useState("");
 
   useEffect(() => {
+    useAssistant.getState().init();
     dataRoot().then(setRoot).catch(reportError);
     autostartEnabled().then(setAutostartState).catch(reportError);
   }, []);
@@ -257,6 +264,69 @@ export default function SettingsView({ onOpenLauncher }: Props) {
               onChange={(e) => update({ meetingModeEnabled: e.target.checked })}
             />
           </label>
+        </section>
+        <section className="settings-section">
+          <h3>오르빗 (AI 비서)</h3>
+          <p className="settings-note">
+            펫을 누르면 뜨는 채팅의 비서입니다. Claude API를 직접 부르므로 <b>Claude Console</b>(platform.claude.com)에서 만든 API
+            키가 필요하고, 쓴 만큼 과금됩니다(Claude 구독과는 별개). 키는 이 PC의 %LOCALAPPDATA% 안에만 저장되고 백업에는 들어가지
+            않습니다.
+          </p>
+          <div className="settings-row settings-google-client">
+            <input
+              value={apiKey}
+              placeholder={assistant?.configured ? "API 키 (저장됨 — 바꾸려면 다시 입력)" : "API 키 (sk-ant-…)"}
+              spellCheck={false}
+              type="password"
+              onChange={(e) => setApiKey(e.target.value)}
+            />
+            <button
+              disabled={!apiKey.trim()}
+              onClick={() =>
+                assistantSetConfig({ apiKey })
+                  .then(() => {
+                    setApiKey("");
+                    setAiMsg("API 키를 저장했습니다. 펫을 눌러 말을 걸어 보세요.");
+                  })
+                  .catch((e) => setAiMsg(`⚠ ${String(e)}`))
+              }
+            >
+              저장
+            </button>
+            <button
+              disabled={!assistant?.configured}
+              onClick={() =>
+                assistantSetConfig({ apiKey: "" })
+                  .then(() => setAiMsg("저장된 API 키를 지웠습니다."))
+                  .catch((e) => setAiMsg(`⚠ ${String(e)}`))
+              }
+            >
+              지우기
+            </button>
+          </div>
+          <label className="settings-row">
+            <span>
+              모델
+              <small>
+                {aiMsg ||
+                  "기본은 claude-opus-5-5. 비용을 낮추려면 claude-sonnet-5-5나 claude-haiku-5-5. 비우면 기본값으로 돌아갑니다."}
+              </small>
+            </span>
+            <input
+              className="settings-hidden-titles"
+              key={assistant?.model}
+              defaultValue={assistant?.model ?? ""}
+              spellCheck={false}
+              onBlur={(e) => {
+                if (e.target.value.trim() !== assistant?.model)
+                  assistantSetConfig({ model: e.target.value }).catch((err) => setAiMsg(`⚠ ${String(err)}`));
+              }}
+            />
+          </label>
+          <p className="settings-note">
+            오르빗은 할 일·일정·루틴·메모를 읽고 고칠 수 있습니다. 대화가 끝나면("새 대화" 또는 30분 무응답) 요약만 메모 폴더의{" "}
+            <b>비서/대화</b>에 남고, 오래 기억할 것은 <b>비서/기억.md</b>에 적어 둡니다. 둘 다 메모 화면에서 직접 고칠 수 있습니다.
+          </p>
         </section>
         <section className="settings-section">
           <h3>구글 캘린더</h3>

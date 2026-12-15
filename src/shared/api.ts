@@ -156,6 +156,25 @@ export const termWrite = (data: string) => invoke<void>("term_write", { data });
 export const termResize = (cols: number, rows: number) =>
   invoke<void>("term_resize", { cols, rows });
 
+// 오르빗 비서 (Rust assistant.rs). 펫 패널의 채팅. 대화는 Rust가 들고 Claude API를 부른다.
+// 답이 오는 동안 글자는 "assistant-delta"(문자열)로, 대화·상태가 바뀌면 "assistant-changed"가 온다.
+export type AssistantMsg = { role: "user" | "assistant"; text: string; tools: string[] }; // tools: 쓴 도구 한 줄씩
+export type AssistantView = {
+  messages: AssistantMsg[];
+  busy: boolean;
+  configured: boolean; // API 키가 있는지
+  model: string;
+  error: string | null;
+};
+export const assistantState = () => invoke<AssistantView>("assistant_state");
+export const assistantSend = (text: string) => invoke<void>("assistant_send", { text });
+export const assistantStop = () => invoke<void>("assistant_stop");
+// 지금 대화를 요약해 비서/대화 폴더에 남기고 비운다
+export const assistantNew = () => invoke<void>("assistant_new");
+// 넘기지 않은 값은 그대로. 키는 Rust만 들고 있고 프런트로 돌아오지 않는다
+export const assistantSetConfig = (config: { apiKey?: string; model?: string }) =>
+  invoke<void>("assistant_set_config", config);
+
 // 설정의 전역 단축키를 다시 등록한다. 실패하면 어느 키가 안 됐는지 메시지로 거부된다
 export const applyShortcuts = () => invoke<void>("apply_shortcuts");
 

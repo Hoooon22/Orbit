@@ -1,3 +1,4 @@
+mod assistant;
 mod backup;
 mod capture;
 mod clipboard;
@@ -325,6 +326,7 @@ pub fn run() {
             app.manage(launcher::LauncherState::load(&local));
             app.manage(google::GoogleState::load(&local));
             app.manage(usage::UsageState::load(&local));
+            app.manage(assistant::AssistantState::load(&local));
             app.manage(reminders::LocalDir(local));
             // 시작 메뉴 색인(.lnk를 COM으로 푼다)은 느리고 그동안 메시지가 펌프되므로 등록이 다 끝난 뒤 다른 스레드에서
             let warm = app.handle().clone();
@@ -460,6 +462,7 @@ pub fn run() {
             clipboard::spawn(app.handle().clone());
             google::spawn(app.handle().clone());
             usage::spawn(app.handle().clone());
+            assistant::spawn(app.handle().clone());
 
             // 전역 단축키는 설정(SettingsState)이 준비된 뒤에. 다른 프로그램이 쥔 키는 조용히 건너뛴다.
             let _ = register_shortcuts(app.handle());
@@ -573,7 +576,12 @@ pub fn run() {
             capture::capture_color,
             capture::capture_cancel,
             capture::capture_save_image,
-            meeting::meeting_status
+            meeting::meeting_status,
+            assistant::assistant_state,
+            assistant::assistant_send,
+            assistant::assistant_stop,
+            assistant::assistant_new,
+            assistant::assistant_set_config
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

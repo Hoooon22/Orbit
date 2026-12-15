@@ -43,7 +43,7 @@ pub struct SearchHit {
 }
 
 /// 노트 루트 기준 상대 경로만 허용한다 (".."·절대 경로 거부).
-fn resolve(root: &Path, rel: &str) -> Result<PathBuf, String> {
+pub(crate) fn resolve(root: &Path, rel: &str) -> Result<PathBuf, String> {
     let rel_path = Path::new(rel);
     if rel_path.is_absolute() {
         return Err("절대 경로는 사용할 수 없습니다".into());
