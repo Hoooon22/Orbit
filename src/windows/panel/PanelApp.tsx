@@ -70,8 +70,8 @@ export default function PanelApp() {
     return () => void un.then((f) => f());
   }, []);
 
-  // 고정 중: 창은 투명해도 그 자리의 클릭을 다 받아 뒤 프로그램을 가린다. 그래서 커서가 말풍선·막대·버튼
-  // 위에 있을 때만 클릭을 받고, 빈 곳에서는 뒤로 통과시킨다. 통과 중에는 마우스 이벤트가 오지 않으므로
+  // 고정 중: 창은 투명해도 그 자리의 클릭을 다 받아 뒤 프로그램을 가린다. 그래서 커서가 대화 바탕(chat-sheet)
+  // 위에 있을 때만 클릭을 받고, 그 밖의 비치는 곳에서는 뒤로 통과시킨다. 통과 중에는 마우스 이벤트가 오지 않으므로
   // 커서 위치를 Rust에 물어 판정한다 (창은 떠 있는 동안 움직이지 않으니 위치·배율은 한 번만 읽는다).
   useEffect(() => {
     const win = getCurrentWindow();
@@ -85,7 +85,7 @@ export default function PanelApp() {
         dragProbe()
           .then(([cx, cy]) => {
             const el = document.elementFromPoint((cx - pos.x) / scale, (cy - pos.y) / scale);
-            const over = !!el?.closest(".chat-msg, .chat-bar, .chat-cmds, button");
+            const over = !!el?.closest(".chat-sheet");
             if (stopped || over !== ignoring) return;
             ignoring = !over;
             return win.setIgnoreCursorEvents(ignoring);
@@ -146,13 +146,14 @@ export default function PanelApp() {
     c.run();
     input.current?.focus();
   };
-  // 말풍선도 막대도 아닌 빈 곳(비쳐 보이는 곳)을 누르면 닫는다. 고정 중에는 닫지 않는다
+  // 대화 바탕 밖의 비쳐 보이는 곳을 누르면 닫는다. 고정 중에는 닫지 않는다
   const closeOnBackdrop = (e: MouseEvent) => {
     if (e.target === e.currentTarget && !pinned) hidePanel().catch(reportError);
   };
 
   return (
     <div className="panel" onMouseDown={closeOnBackdrop}>
+      <div className="chat-sheet">
       <button
         className={"chat-pin" + (pinned ? " on" : "")}
         onClick={() => useSettings.getState().update({ panelPinned: !pinned })}
@@ -164,7 +165,7 @@ export default function PanelApp() {
           <path d="M5.5 2h5l-.7 4.2 2.2 2.3H4l2.2-2.3L5.5 2zM8 8.5V14" />
         </svg>
       </button>
-      <div className="chat-log" ref={log} onMouseDown={closeOnBackdrop}>
+      <div className="chat-log" ref={log}>
         {!view.configured && (
           <div className="chat-msg assistant">
             <div className="chat-text">저와 이야기하려면 Claude API 키가 필요해요. 설정에 넣어 주세요.</div>
@@ -199,7 +200,7 @@ export default function PanelApp() {
         )}
         {error && <div className="chat-msg error">⚠ {error}</div>}
       </div>
-      <div className="chat-chips" onMouseDown={closeOnBackdrop}>
+      <div className="chat-chips">
         {!view.configured ? (
           <button onClick={() => openDashboard("settings")}>설정에서 키 넣기 ›</button>
         ) : empty ? (
@@ -283,6 +284,7 @@ export default function PanelApp() {
             ↑
           </button>
         )}
+      </div>
       </div>
     </div>
   );

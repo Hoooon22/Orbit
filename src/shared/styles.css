@@ -3697,11 +3697,22 @@ body.panel-window {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 8px;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
   padding: 12px;
+}
+
+/* 대화 뒤에 깔리는 반투명 바탕: 뒤 화면이 어른거려도 글이 읽히게. 내용만큼만 자라고 가장자리는 번지듯 흐리다 */
+.chat-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px;
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  border-radius: 26px;
+  box-shadow: 0 0 10px 1px color-mix(in srgb, var(--bg) 40%, transparent);
 }
 
 /* 고정 핀: 대화 더미의 오른쪽 위에 작고 반투명하게. 켜면 초록으로 바로 서고, 꺼져 있으면 비스듬히 누워 있다 */
