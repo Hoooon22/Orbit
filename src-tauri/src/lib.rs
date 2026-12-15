@@ -1,3 +1,4 @@
+mod appkey;
 mod assistant;
 mod backup;
 mod capture;
@@ -101,6 +102,7 @@ fn register_shortcuts(app: &tauri::AppHandle) -> Result<(), String> {
         .unwrap_or_default();
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
+    appkey::clear();
     let mut failed = Vec::new();
     if !s.shortcut_quick_memo.trim().is_empty() {
         let r = gs.on_shortcut(s.shortcut_quick_memo.as_str(), |app, _shortcut, event| {
@@ -122,7 +124,14 @@ fn register_shortcuts(app: &tauri::AppHandle) -> Result<(), String> {
             failed.push(format!("런처({})", s.shortcut_launcher));
         }
     }
-    if !s.shortcut_assistant.trim().is_empty() {
+    // 계산기 키는 단축키 플러그인이 몰라 따로 건다 (appkey.rs)
+    if appkey::is_calculator(&s.shortcut_assistant) {
+        if !appkey::register(app.clone(), |app| {
+            let _ = panel::toggle_panel(app.clone());
+        }) {
+            failed.push(format!("오르빗 채팅({})", s.shortcut_assistant));
+        }
+    } else if !s.shortcut_assistant.trim().is_empty() {
         let r = gs.on_shortcut(s.shortcut_assistant.as_str(), |app, _shortcut, event| {
             if event.state == ShortcutState::Pressed {
                 let _ = panel::toggle_panel(app.clone());

@@ -126,7 +126,7 @@ export default function SettingsView({ onOpenLauncher }: Props) {
           <label className="settings-row">
             <span>
               오르빗 채팅 열기
-              <small>어디서든 펫 옆 채팅을 띄우고 입력창에 커서를 둡니다. 한 번 더 누르면 닫힙니다. 예: ctrl+alt+o</small>
+              <small>어디서든 펫 옆 채팅을 띄우고 입력창에 커서를 둡니다. 한 번 더 누르면 닫힙니다. 예: ctrl+alt+o. 키보드의 계산기 키로 열려면 calculator</small>
             </span>
             <input
               className="settings-key"
