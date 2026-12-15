@@ -3704,6 +3704,45 @@ body.panel-window {
   padding: 12px;
 }
 
+/* 고정 핀: 대화 더미의 오른쪽 위에 작고 반투명하게. 켜면 초록으로 바로 서고, 꺼져 있으면 비스듬히 누워 있다 */
+.chat-pin {
+  display: grid;
+  flex-shrink: 0;
+  align-self: flex-end;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--fg-dim);
+  opacity: 0.45;
+  transition:
+    opacity 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.chat-pin svg {
+  transform: rotate(40deg);
+  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+.chat-pin:hover {
+  opacity: 1;
+}
+
+.chat-pin.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  opacity: 0.85;
+}
+
+.chat-pin.on svg {
+  transform: none;
+}
+
 .chat-log {
   display: flex;
   flex-direction: column;

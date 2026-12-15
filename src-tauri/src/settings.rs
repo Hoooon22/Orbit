@@ -38,6 +38,8 @@ pub struct Settings {
     pub shortcut_launcher: String,
     /// 오르빗 채팅 패널 열기·닫기 (열리면 입력창에 커서)
     pub shortcut_assistant: String,
+    /// 오르빗 채팅 패널 고정: 켜면 다른 곳을 클릭해도 패널이 닫히지 않는다
+    pub panel_pinned: bool,
     /// 구글 일정 중 제목에 이 단어가 들어가면 Orbit에서 숨긴다 (구글에는 그대로). 대소문자 무시.
     pub google_hidden_titles: Vec<String>,
     /// 앱 사용 시간 기록 (끄면 샘플링은 돌되 더하지 않는다)
@@ -71,6 +73,7 @@ impl Default for Settings {
             shortcut_quick_memo: "ctrl+alt+m".into(),
             shortcut_launcher: "alt+space".into(),
             shortcut_assistant: "ctrl+alt+o".into(),
+            panel_pinned: false,
             google_hidden_titles: Vec::new(),
             usage_enabled: true,
             shortcut_capture: "ctrl+alt+c".into(),

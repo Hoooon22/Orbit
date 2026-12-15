@@ -83,6 +83,14 @@ pub fn square_corners(window: &tauri::WebviewWindow) {
 
 fn notify(app: &AppHandle, open: bool) {
     let _ = app.emit_to(ORB, "panel-changed", open); // 펫은 패널이 열려 있는 동안 걷지 않는다
+    let _ = app.emit_to(PANEL, "panel-changed", open); // 패널은 고정 중 클릭 통과 판정을 열려 있을 때만 돌린다
+}
+
+/// 핀으로 고정했는지 (설정 panelPinned). 고정 중에는 포커스를 잃어도 닫지 않는다
+fn pinned(app: &AppHandle) -> bool {
+    app.try_state::<crate::settings::SettingsState>()
+        .and_then(|s| s.0.lock().ok().and_then(|c| c.as_ref().map(|c| c.panel_pinned)))
+        .unwrap_or(false)
 }
 
 /// 펫 옆에 패널을 띄우고 포커스를 준다
@@ -104,14 +112,14 @@ pub fn open_panel(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// 포커스를 잃었을 때 (다른 창 클릭). 열린 직후거나, 포커스가 우리 앱의 다른 창(펫 등)으로 간 것이면 무시
+/// 포커스를 잃었을 때 (다른 창 클릭). 열린 직후거나, 핀으로 고정했거나, 포커스가 우리 앱의 다른 창(펫 등)으로 간 것이면 무시
 pub fn on_blur(app: &AppHandle) {
     let just_shown = app
         .try_state::<PanelState>()
         .and_then(|s| since(&s.shown_at))
         .map(|d| d < BLUR_GUARD)
         .unwrap_or(false);
-    if !just_shown && !foreground_is_ours() {
+    if !just_shown && !pinned(app) && !foreground_is_ours() {
         hide(app);
     }
 }

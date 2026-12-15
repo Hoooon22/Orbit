@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
-import { hidePanel, showDashboard } from "../../shared/api";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { dragProbe, hidePanel, showDashboard } from "../../shared/api";
 import { useSettings } from "../../shared/stores/settings";
 import { reportError } from "../../shared/stores/error";
 import { useAssistant } from "../../modules/assistant/store";
@@ -25,7 +27,11 @@ export default function PanelApp() {
   const view = useAssistant((s) => s.view);
   const streaming = useAssistant((s) => s.streaming);
   const failure = useAssistant((s) => s.failure);
+  const pinned = useSettings((s) => s.settings.panelPinned);
+  const [open, setOpen] = useState(false); // 창이 떠 있는지 (Rust가 panel-changed로 알려 준다)
   const [draft, setDraft] = useState("");
+  const pinnedRef = useRef(pinned);
+  pinnedRef.current = pinned;
   const input = useRef<HTMLTextAreaElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -43,6 +49,8 @@ export default function PanelApp() {
     };
     const onFocus = () => {
       input.current?.focus();
+      // 고정 중에는 다른 창을 오갈 때마다 포커스가 돌아오므로 튀어나오는 움직임을 되풀이하지 않는다
+      if (pinnedRef.current) return;
       bar.current?.animate(
         [{ opacity: 0, transform: "translateY(14px) scale(0.94)" }, { opacity: 1, transform: "none" }],
         { duration: 260, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.2)" },
@@ -55,6 +63,41 @@ export default function PanelApp() {
       window.removeEventListener("focus", onFocus);
     };
   }, []);
+
+  useEffect(() => {
+    const un = listen<boolean>("panel-changed", (e) => setOpen(e.payload));
+    return () => void un.then((f) => f());
+  }, []);
+
+  // 고정 중: 창은 투명해도 그 자리의 클릭을 다 받아 뒤 프로그램을 가린다. 그래서 커서가 말풍선·막대·버튼
+  // 위에 있을 때만 클릭을 받고, 빈 곳에서는 뒤로 통과시킨다. 통과 중에는 마우스 이벤트가 오지 않으므로
+  // 커서 위치를 Rust에 물어 판정한다 (창은 떠 있는 동안 움직이지 않으니 위치·배율은 한 번만 읽는다).
+  useEffect(() => {
+    const win = getCurrentWindow();
+    if (!pinned || !open) return;
+    let stopped = false;
+    let ignoring = false;
+    let timer: number | undefined;
+    void Promise.all([win.outerPosition(), win.scaleFactor()]).then(([pos, scale]) => {
+      if (stopped) return;
+      timer = window.setInterval(() => {
+        dragProbe()
+          .then(([cx, cy]) => {
+            const el = document.elementFromPoint((cx - pos.x) / scale, (cy - pos.y) / scale);
+            const over = !!el?.closest(".chat-msg, .chat-bar, button");
+            if (stopped || over !== ignoring) return;
+            ignoring = !over;
+            return win.setIgnoreCursorEvents(ignoring);
+          })
+          .catch(() => {});
+      }, 80);
+    });
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      win.setIgnoreCursorEvents(false).catch(() => {});
+    };
+  }, [pinned, open]);
 
   // 새 글이 오면 맨 아래로
   useEffect(() => {
@@ -83,13 +126,24 @@ export default function PanelApp() {
     hidePanel().catch(reportError);
     showDashboard(target).catch(reportError);
   };
-  // 말풍선도 막대도 아닌 빈 곳(비쳐 보이는 곳)을 누르면 닫는다
+  // 말풍선도 막대도 아닌 빈 곳(비쳐 보이는 곳)을 누르면 닫는다. 고정 중에는 닫지 않는다
   const closeOnBackdrop = (e: MouseEvent) => {
-    if (e.target === e.currentTarget) hidePanel().catch(reportError);
+    if (e.target === e.currentTarget && !pinned) hidePanel().catch(reportError);
   };
 
   return (
     <div className="panel" onMouseDown={closeOnBackdrop}>
+      <button
+        className={"chat-pin" + (pinned ? " on" : "")}
+        onClick={() => useSettings.getState().update({ panelPinned: !pinned })}
+        title={pinned ? "고정 해제 (다른 곳을 누르면 닫힘)" : "고정 (다른 곳을 눌러도 안 닫힘)"}
+        aria-label="채팅 고정"
+        aria-pressed={pinned}
+      >
+        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5.5 2h5l-.7 4.2 2.2 2.3H4l2.2-2.3L5.5 2zM8 8.5V14" />
+        </svg>
+      </button>
       <div className="chat-log" ref={log} onMouseDown={closeOnBackdrop}>
         {!view.configured && (
           <div className="chat-msg assistant">
