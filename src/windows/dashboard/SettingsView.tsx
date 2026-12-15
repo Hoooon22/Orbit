@@ -126,7 +126,7 @@ export default function SettingsView({ onOpenLauncher }: Props) {
           <label className="settings-row">
             <span>
               오르빗 채팅 열기
-              <small>어디서든 펫 옆 채팅을 띄우고 입력창에 커서를 둡니다. 한 번 더 누르면 닫힙니다. 예: ctrl+alt+o. 키보드의 계산기 키로 열려면 calculator</small>
+              <small>어디서든 펫 옆 채팅을 띄우고 입력창에 커서를 둡니다. 한 번 더 누르면 닫힙니다. 예: ctrl+alt+o</small>
             </span>
             <input
               className="settings-key"
@@ -162,7 +162,7 @@ export default function SettingsView({ onOpenLauncher }: Props) {
           </label>
           <div className="settings-row">
             <span>
-              <small>{keyMsg || "비워 두면 그 단축키는 쓰지 않습니다. 바꾼 뒤 적용을 누르세요."}</small>
+              <small>{keyMsg || "비워 두면 그 단축키는 쓰지 않습니다. 쉼표로 여러 개를 적을 수 있습니다(예: ctrl+alt+o, calculator). 바꾼 뒤 적용을 누르세요."}</small>
             </span>
             <button
               onClick={() => {

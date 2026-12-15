@@ -103,62 +103,34 @@ fn register_shortcuts(app: &tauri::AppHandle) -> Result<(), String> {
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
     appkey::clear();
-    let mut failed = Vec::new();
-    if !s.shortcut_quick_memo.trim().is_empty() {
-        let r = gs.on_shortcut(s.shortcut_quick_memo.as_str(), |app, _shortcut, event| {
-            if event.state == ShortcutState::Pressed {
-                orb::open_quick_memo(app);
-            }
-        });
-        if r.is_err() {
-            failed.push(format!("빠른 메모({})", s.shortcut_quick_memo));
-        }
-    }
-    if !s.shortcut_launcher.trim().is_empty() {
-        let r = gs.on_shortcut(s.shortcut_launcher.as_str(), |app, _shortcut, event| {
-            if event.state == ShortcutState::Pressed {
-                orb::open_launcher(app);
-            }
-        });
-        if r.is_err() {
-            failed.push(format!("런처({})", s.shortcut_launcher));
-        }
-    }
-    // 계산기 키는 단축키 플러그인이 몰라 따로 건다 (appkey.rs)
-    if appkey::is_calculator(&s.shortcut_assistant) {
-        if !appkey::register(app.clone(), |app| {
+    let slots: [(&str, &str, fn(&tauri::AppHandle)); 5] = [
+        ("빠른 메모", &s.shortcut_quick_memo, |app| orb::open_quick_memo(app)),
+        ("런처", &s.shortcut_launcher, |app| orb::open_launcher(app)),
+        ("오르빗 채팅", &s.shortcut_assistant, |app| {
             let _ = panel::toggle_panel(app.clone());
-        }) {
-            failed.push(format!("오르빗 채팅({})", s.shortcut_assistant));
-        }
-    } else if !s.shortcut_assistant.trim().is_empty() {
-        let r = gs.on_shortcut(s.shortcut_assistant.as_str(), |app, _shortcut, event| {
-            if event.state == ShortcutState::Pressed {
-                let _ = panel::toggle_panel(app.clone());
+        }),
+        ("영역 캡처", &s.shortcut_capture, |app| capture::start_async(app, capture::Mode::Region)),
+        ("색상 추출", &s.shortcut_color_pick, |app| capture::start_async(app, capture::Mode::Color)),
+    ];
+    let mut failed = Vec::new();
+    let mut calculator_taken = false;
+    for (label, keys, action) in slots {
+        // 한 칸에 쉼표로 여러 단축키를 적을 수 있다
+        for key in keys.split(',').map(str::trim).filter(|k| !k.is_empty()) {
+            let ok = if appkey::is_calculator(key) {
+                // 계산기 키는 단축키 플러그인이 몰라 따로 건다 (appkey.rs). 키가 하나뿐이라 한 곳에만
+                !std::mem::replace(&mut calculator_taken, true) && appkey::register(app.clone(), action)
+            } else {
+                gs.on_shortcut(key, move |app, _shortcut, event| {
+                    if event.state == ShortcutState::Pressed {
+                        action(app);
+                    }
+                })
+                .is_ok()
+            };
+            if !ok {
+                failed.push(format!("{label}({key})"));
             }
-        });
-        if r.is_err() {
-            failed.push(format!("오르빗 채팅({})", s.shortcut_assistant));
-        }
-    }
-    if !s.shortcut_capture.trim().is_empty() {
-        let r = gs.on_shortcut(s.shortcut_capture.as_str(), |app, _shortcut, event| {
-            if event.state == ShortcutState::Pressed {
-                capture::start_async(app, capture::Mode::Region);
-            }
-        });
-        if r.is_err() {
-            failed.push(format!("영역 캡처({})", s.shortcut_capture));
-        }
-    }
-    if !s.shortcut_color_pick.trim().is_empty() {
-        let r = gs.on_shortcut(s.shortcut_color_pick.as_str(), |app, _shortcut, event| {
-            if event.state == ShortcutState::Pressed {
-                capture::start_async(app, capture::Mode::Color);
-            }
-        });
-        if r.is_err() {
-            failed.push(format!("색상 추출({})", s.shortcut_color_pick));
         }
     }
     if failed.is_empty() {
