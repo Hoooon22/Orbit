@@ -122,6 +122,16 @@ fn register_shortcuts(app: &tauri::AppHandle) -> Result<(), String> {
             failed.push(format!("런처({})", s.shortcut_launcher));
         }
     }
+    if !s.shortcut_assistant.trim().is_empty() {
+        let r = gs.on_shortcut(s.shortcut_assistant.as_str(), |app, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                let _ = panel::toggle_panel(app.clone());
+            }
+        });
+        if r.is_err() {
+            failed.push(format!("오르빗 채팅({})", s.shortcut_assistant));
+        }
+    }
     if !s.shortcut_capture.trim().is_empty() {
         let r = gs.on_shortcut(s.shortcut_capture.as_str(), |app, _shortcut, event| {
             if event.state == ShortcutState::Pressed {

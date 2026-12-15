@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   clipboardEnabled: true,
   shortcutQuickMemo: "ctrl+alt+m",
   shortcutLauncher: "alt+space",
+  shortcutAssistant: "ctrl+alt+o",
   googleHiddenTitles: [],
   usageEnabled: true,
   shortcutCapture: "ctrl+alt+c",

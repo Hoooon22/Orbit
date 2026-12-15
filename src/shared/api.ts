@@ -273,6 +273,7 @@ export type Settings = {
   clipboardEnabled: boolean; // 클립보드 기록
   shortcutQuickMemo: string; // 전역 단축키 (예: "ctrl+alt+m"). 비우면 없음
   shortcutLauncher: string;
+  shortcutAssistant: string; // 오르빗 채팅 패널 열기·닫기
   googleHiddenTitles: string[]; // 제목에 이 단어가 들어간 구글 일정은 Orbit에서 숨김
   usageEnabled: boolean; // 앱 사용 시간 기록
   shortcutCapture: string; // 영역 캡처 전역 단축키. 비우면 없음

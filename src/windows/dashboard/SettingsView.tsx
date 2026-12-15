@@ -30,6 +30,7 @@ export default function SettingsView({ onOpenLauncher }: Props) {
   // 단축키는 적용 버튼을 눌러야 등록된다 (입력 도중 반쯤 적힌 키가 등록되지 않게)
   const [quickKey, setQuickKey] = useState(settings.shortcutQuickMemo);
   const [launcherKey, setLauncherKey] = useState(settings.shortcutLauncher);
+  const [assistantKey, setAssistantKey] = useState(settings.shortcutAssistant);
   const [captureKey, setCaptureKey] = useState(settings.shortcutCapture);
   const [colorKey, setColorKey] = useState(settings.shortcutColorPick);
   const [keyMsg, setKeyMsg] = useState("");
@@ -124,6 +125,18 @@ export default function SettingsView({ onOpenLauncher }: Props) {
           </label>
           <label className="settings-row">
             <span>
+              오르빗 채팅 열기
+              <small>어디서든 펫 옆 채팅을 띄우고 입력창에 커서를 둡니다. 한 번 더 누르면 닫힙니다. 예: ctrl+alt+o</small>
+            </span>
+            <input
+              className="settings-key"
+              value={assistantKey}
+              spellCheck={false}
+              onChange={(e) => setAssistantKey(e.target.value)}
+            />
+          </label>
+          <label className="settings-row">
+            <span>
               영역 캡처
               <small>화면을 끌어 고른 부분을 클립보드에 그림으로. 예: ctrl+alt+c</small>
             </span>
@@ -156,6 +169,7 @@ export default function SettingsView({ onOpenLauncher }: Props) {
                 update({
                   shortcutQuickMemo: quickKey.trim().toLowerCase(),
                   shortcutLauncher: launcherKey.trim().toLowerCase(),
+                  shortcutAssistant: assistantKey.trim().toLowerCase(),
                   shortcutCapture: captureKey.trim().toLowerCase(),
                   shortcutColorPick: colorKey.trim().toLowerCase(),
                 });

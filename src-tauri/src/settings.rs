@@ -36,6 +36,8 @@ pub struct Settings {
     /// 전역 단축키 (tauri-plugin-global-shortcut 표기, 예: "ctrl+alt+m"). 비우면 등록하지 않는다.
     pub shortcut_quick_memo: String,
     pub shortcut_launcher: String,
+    /// 오르빗 채팅 패널 열기·닫기 (열리면 입력창에 커서)
+    pub shortcut_assistant: String,
     /// 구글 일정 중 제목에 이 단어가 들어가면 Orbit에서 숨긴다 (구글에는 그대로). 대소문자 무시.
     pub google_hidden_titles: Vec<String>,
     /// 앱 사용 시간 기록 (끄면 샘플링은 돌되 더하지 않는다)
@@ -68,6 +70,7 @@ impl Default for Settings {
             clipboard_enabled: true,
             shortcut_quick_memo: "ctrl+alt+m".into(),
             shortcut_launcher: "alt+space".into(),
+            shortcut_assistant: "ctrl+alt+o".into(),
             google_hidden_titles: Vec::new(),
             usage_enabled: true,
             shortcut_capture: "ctrl+alt+c".into(),
